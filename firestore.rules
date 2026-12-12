@@ -1,0 +1,657 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Full Admin Panel (v3.8): the ONE admin is this verified Google
+    // account. Real admin protection is this check in the rules — the
+    // website passcode is only a first lock on the door and grants no
+    // data access by itself. A non-admin cannot read all profiles,
+    // student information or devices, and cannot write teacher
+    // overrides or site settings, even by calling Firestore directly.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email == 'mjhmbrur@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function validDepartment(departmentId) {
+      return departmentId in [
+        'bangla', 'english', 'history', 'economics', 'sociology',
+        'political-science', 'gender', 'mcj', 'public-admin', 'ais',
+        'management', 'marketing', 'finance', 'mis', 'mathematics',
+        'statistics', 'physics', 'chemistry', 'cse', 'eee', 'ges', 'dsm'
+      ];
+    }
+
+    function validPhoto(photo) {
+      return photo == null || (photo is string && photo.size() <= 700000);
+    }
+
+    // v3.5: only current students (12th-18th Batch) may register and rate.
+    // The rules enforce this too, so an ineligible student cannot bypass
+    // the app by writing to Firestore directly.
+    function validBatch(batch) {
+      return batch in [
+        '12th Batch', '13th Batch', '14th Batch', '15th Batch',
+        '16th Batch', '17th Batch', '18th Batch'
+      ];
+    }
+
+    // v3.9: an email the admin added for a teacher (for example a
+    // personal email the teacher gave the admin because brur.ac.bd lists
+    // none) is stored in the admin-only 'teacher-emails' collection.
+    // That exact email may claim that exact teacher profile, even if it
+    // is not an @brur.ac.bd address, because the admin verified the
+    // teacher personally. Nobody else can read or write that collection,
+    // and a personal email the admin did not approve can never claim a
+    // teacher profile. (get()/exists() here are rules-internal checks;
+    // they do not make the document readable by the user.)
+    function adminApprovedTeacherEmail(teacherId) {
+      return teacherId is string
+        && teacherId.size() > 0
+        && teacherId.size() <= 100
+        && exists(/databases/$(database)/documents/teacher-emails/$(teacherId))
+        && get(/databases/$(database)/documents/teacher-emails/$(teacherId)).data.get('email', '')
+          == request.auth.token.email;
+    }
+
+    // v3.10 suspend helpers.
+    // A student may create/update a rating only with a real student
+    // profile that is not suspended. (Before v3.10 the rating rule
+    // only checked the uid matched, so any signed-in account could
+    // write a rating directly; this is a safe strengthening — the app
+    // always creates the profile before any rating.)
+    function canRate(uid) {
+      return get(/databases/$(database)/documents/profiles/$(uid)).exists
+        && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'student'
+        && get(/databases/$(database)/documents/profiles/$(uid)).data.get('suspended', false) == false;
+    }
+
+    // Is this teacher suspended by an admin override? Teachers already
+    // marked Suspended in the static BRUR list have no override until
+    // the admin touches them; the app blocks those claims, and once an
+    // override exists this rule blocks them in Firestore too.
+    function teacherSuspendedByOverride(teacherId) {
+      return teacherId is string
+        && teacherId.size() > 0
+        && teacherId.size() <= 100
+        && exists(/databases/$(database)/documents/teacher-overrides/$(teacherId))
+        && (
+          get(/databases/$(database)/documents/teacher-overrides/$(teacherId)).data.get('status', '') == 'Suspended'
+          || get(/databases/$(database)/documents/teacher-overrides/$(teacherId)).data.get('suspended', false) == true
+        );
+    }
+
+    function validProfile(uid) {
+      return signedInAs(uid)
+        && request.resource.data.firebaseUid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly([
+          'role', 'email', 'firebaseUid', 'fullName', 'departmentId',
+          'studentId', 'year', 'semester', 'batch', 'teacherId',
+          'photo', 'createdAt'
+        ])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 120
+        && validDepartment(request.resource.data.departmentId)
+        && validPhoto(request.resource.data.photo)
+        && request.resource.data.createdAt is int
+        && (
+          (
+            request.resource.data.role == 'student'
+            && request.resource.data.keys().hasOnly([
+              'role', 'email', 'firebaseUid', 'fullName', 'departmentId',
+              'studentId', 'year', 'semester', 'batch', 'photo',
+              'createdAt'
+            ])
+            && request.resource.data.keys().hasAll([
+              'studentId', 'year', 'semester', 'batch'
+            ])
+            && request.resource.data.studentId is string
+            && request.resource.data.studentId.size() > 0
+            && request.resource.data.studentId.size() <= 40
+            && request.resource.data.year in [
+              '1st Year', '2nd Year', '3rd Year', '4th Year'
+            ]
+            && request.resource.data.semester in [
+              '1st Semester', '2nd Semester'
+            ]
+            && validBatch(request.resource.data.batch)
+          )
+          ||
+          (
+            request.resource.data.role == 'teacher'
+            && request.auth.token.email_verified == true
+            && request.resource.data.keys().hasOnly([
+              'role', 'email', 'firebaseUid', 'fullName', 'departmentId',
+              'teacherId', 'photo', 'createdAt'
+            ])
+            && (
+              request.auth.token.email.matches('^[^@\\s]+@([a-z0-9-]+\\.)*brur\\.ac\\.bd$')
+              || adminApprovedTeacherEmail(request.resource.data.get('teacherId', ''))
+            )
+            && request.resource.data.teacherId is string
+            && request.resource.data.teacherId.size() > 0
+            && request.resource.data.teacherId.size() <= 100
+            // v3.10: a suspended teacher cannot claim a new account.
+            && !teacherSuspendedByOverride(request.resource.data.get('teacherId', ''))
+          )
+        );
+    }
+
+    function validStudentDetails() {
+      return request.resource.data.keys().hasAll([
+          'fullName', 'departmentId', 'studentId', 'year', 'semester',
+          'batch', 'status', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 120
+        && validDepartment(request.resource.data.departmentId)
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.size() > 0
+        && request.resource.data.studentId.size() <= 40
+        && request.resource.data.year in [
+          '1st Year', '2nd Year', '3rd Year', '4th Year'
+        ]
+        && request.resource.data.semester in [
+          '1st Semester', '2nd Semester'
+        ]
+        && validBatch(request.resource.data.batch)
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+    }
+
+    function validStudentInfo(uid) {
+      return signedInAs(uid)
+        && request.auth.token.firebase.sign_in_provider == 'anonymous'
+        && request.resource.data.keys().hasOnly([
+          'fullName', 'departmentId', 'studentId', 'year', 'semester',
+          'batch', 'status', 'createdAt', 'updatedAt'
+        ])
+        && validStudentDetails()
+        && request.resource.data.status == 'pending_google';
+    }
+
+    function linkingStudentInfo(uid) {
+      return signedInAs(uid)
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && resource.data.status == 'pending_google'
+        && request.resource.data.status == 'registered'
+        && validStudentDetails()
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.firebaseUid == uid
+        && request.resource.data.linkedAt is int
+        && request.resource.data.keys().hasOnly([
+          'fullName', 'departmentId', 'studentId', 'year', 'semester',
+          'batch', 'status', 'createdAt', 'updatedAt', 'email',
+          'firebaseUid', 'linkedAt'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'email', 'firebaseUid', 'linkedAt'
+        ]);
+    }
+
+    function validRegisteredStudentInfo(uid) {
+      return signedInAs(uid)
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.resource.data.status == 'registered'
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.firebaseUid == uid
+        && request.resource.data.linkedAt is int
+        && request.resource.data.keys().hasOnly([
+          'fullName', 'departmentId', 'studentId', 'year', 'semester',
+          'batch', 'status', 'createdAt', 'updatedAt', 'email',
+          'firebaseUid', 'linkedAt'
+        ])
+        && validStudentDetails();
+    }
+
+    // Admin edits of a student profile: same shape and limits as a
+    // normal student profile (batch must stay 12th-18th), but written by
+    // the admin account instead of the owner.
+    function validAdminProfile() {
+      return request.resource.data.keys().hasOnly([
+          'role', 'email', 'firebaseUid', 'fullName', 'departmentId',
+          'studentId', 'year', 'semester', 'batch', 'teacherId',
+          'photo', 'createdAt',
+          // v3.10 suspend (admin-written only; a student's own update
+          // is still photo-only, so they cannot unsuspend themselves)
+          'suspended', 'suspendedAt', 'suspendedReason'
+        ])
+        && (!('suspended' in request.resource.data)
+          || request.resource.data.suspended is bool)
+        && (!('suspendedAt' in request.resource.data)
+          || (request.resource.data.suspendedAt is int
+            && request.resource.data.suspendedAt >= 0))
+        && (!('suspendedReason' in request.resource.data)
+          || (request.resource.data.suspendedReason is string
+            && request.resource.data.suspendedReason.size() <= 500))
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 120
+        && validDepartment(request.resource.data.departmentId)
+        && validPhoto(request.resource.data.photo)
+        && request.resource.data.createdAt is int
+        && (
+          (
+            request.resource.data.role == 'student'
+            && request.resource.data.studentId is string
+            && request.resource.data.studentId.size() > 0
+            && request.resource.data.studentId.size() <= 40
+            && request.resource.data.year in [
+              '1st Year', '2nd Year', '3rd Year', '4th Year'
+            ]
+            && request.resource.data.semester in [
+              '1st Semester', '2nd Semester'
+            ]
+            && validBatch(request.resource.data.batch)
+          )
+          || request.resource.data.role == 'teacher'
+        );
+    }
+
+    function validAdminStudentInfo() {
+      return request.resource.data.keys().hasOnly([
+          'fullName', 'departmentId', 'studentId', 'year', 'semester',
+          'batch', 'status', 'createdAt', 'updatedAt', 'email',
+          'firebaseUid', 'linkedAt'
+        ])
+        && validStudentDetails()
+        && request.resource.data.status in ['pending_google', 'registered'];
+    }
+
+    // Teacher overrides (v3.8): admin changes to teacher information,
+    // merged over the static BRUR list for every visitor. Public to
+    // read, admin-only to write. 'status' empty string means Active.
+    function validTeacherOverride(teacherId) {
+      return request.resource.data.keys().hasOnly([
+          'teacherId', 'name', 'designation', 'departmentId', 'status',
+          'officialEmail', 'hidden', 'isCustom', 'profileUrl',
+          'createdAt', 'updatedAt',
+          // v3.10 suspend flag only — the reason is NEVER stored here,
+          // because overrides are public-read. See teacher-suspensions.
+          'suspended', 'suspendedAt',
+          // v3.11: admin may hide a teacher's default BRUR photo
+          // (for example if the teacher objects to it).
+          'hideDefaultPhoto'
+        ])
+        && (!('hideDefaultPhoto' in request.resource.data)
+          || request.resource.data.hideDefaultPhoto is bool)
+        && (!('suspended' in request.resource.data)
+          || request.resource.data.suspended is bool)
+        && (!('suspendedAt' in request.resource.data)
+          || (request.resource.data.suspendedAt is int
+            && request.resource.data.suspendedAt >= 0))
+        && request.resource.data.keys().hasAll([
+          'teacherId', 'hidden', 'isCustom', 'updatedAt'
+        ])
+        && request.resource.data.teacherId == teacherId
+        && request.resource.data.hidden is bool
+        && request.resource.data.isCustom is bool
+        && request.resource.data.updatedAt is int
+        && (!('name' in request.resource.data)
+          || (request.resource.data.name is string
+            && request.resource.data.name.size() > 0
+            && request.resource.data.name.size() <= 120))
+        && (!('designation' in request.resource.data)
+          || (request.resource.data.designation is string
+            && request.resource.data.designation.size() <= 80))
+        && (!('departmentId' in request.resource.data)
+          || validDepartment(request.resource.data.departmentId))
+        && (!('status' in request.resource.data)
+          || request.resource.data.status in [
+            '', 'Active', 'On Study Leave', 'On Leave', 'Suspended'
+          ])
+        && (!('officialEmail' in request.resource.data)
+          || (request.resource.data.officialEmail is string
+            && request.resource.data.officialEmail.size() <= 120))
+        && (!('profileUrl' in request.resource.data)
+          || (request.resource.data.profileUrl is string
+            && request.resource.data.profileUrl.size() <= 300))
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt is int);
+    }
+
+    // Admin-added teacher emails (v3.9): private, admin-only. The email
+    // is the teacher's account key, so only the admin may read or write
+    // it. It is never stored in the public teacher-overrides document.
+    function validTeacherEmail(teacherId) {
+      return request.resource.data.keys().hasOnly([
+          'teacherId', 'email', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'teacherId', 'email', 'updatedAt'
+        ])
+        && request.resource.data.teacherId == teacherId
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 3
+        && request.resource.data.email.size() <= 120
+        && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && request.resource.data.updatedAt is int
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt is int);
+    }
+
+    // Hashed claim index (v3.9): document ID is the SHA-256 hash of the
+    // admin-approved email; the document holds only the teacherId. The
+    // claim flow can confirm an exact approved email by hashing what the
+    // teacher typed, without any email being readable or listable.
+    function validTeacherEmailIndex() {
+      return request.resource.data.keys().hasOnly([
+          'teacherId', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'teacherId', 'updatedAt'
+        ])
+        && request.resource.data.teacherId is string
+        && request.resource.data.teacherId.size() > 0
+        && request.resource.data.teacherId.size() <= 100
+        && request.resource.data.updatedAt is int;
+    }
+
+    // Site settings (v3.8): announcement, hero text and guidelines,
+    // edited live from the Admin Panel. Public to read the one public
+    // document, admin-only to write.
+    function validSiteSettings() {
+      return request.resource.data.keys().hasOnly([
+          'announcement', 'heroHeadline', 'heroSubtitle',
+          'guidelinesStudent', 'guidelinesTeacher', 'guidelinesGeneral',
+          'updatedAt',
+          // v3.10 eligible batch range (app setting; validBatch above
+          // still enforces 12th-18th until it is updated + republished)
+          'eligibleBatchMin', 'eligibleBatchMax'
+        ])
+        && (!('eligibleBatchMin' in request.resource.data)
+          || (request.resource.data.eligibleBatchMin is int
+            && request.resource.data.eligibleBatchMin >= 1
+            && request.resource.data.eligibleBatchMin <= 30))
+        && (!('eligibleBatchMax' in request.resource.data)
+          || (request.resource.data.eligibleBatchMax is int
+            && request.resource.data.eligibleBatchMax >= 1
+            && request.resource.data.eligibleBatchMax <= 30))
+        && (!('eligibleBatchMin' in request.resource.data)
+          || !('eligibleBatchMax' in request.resource.data)
+          || request.resource.data.eligibleBatchMin
+            <= request.resource.data.eligibleBatchMax)
+        && request.resource.data.keys().hasAll(['updatedAt'])
+        && request.resource.data.updatedAt is int
+        && (!('announcement' in request.resource.data)
+          || (request.resource.data.announcement is string
+            && request.resource.data.announcement.size() <= 300))
+        && (!('heroHeadline' in request.resource.data)
+          || (request.resource.data.heroHeadline is string
+            && request.resource.data.heroHeadline.size() > 0
+            && request.resource.data.heroHeadline.size() <= 200))
+        && (!('heroSubtitle' in request.resource.data)
+          || (request.resource.data.heroSubtitle is string
+            && request.resource.data.heroSubtitle.size() > 0
+            && request.resource.data.heroSubtitle.size() <= 400))
+        && (!('guidelinesStudent' in request.resource.data)
+          || (request.resource.data.guidelinesStudent is list
+            && request.resource.data.guidelinesStudent.size() <= 30))
+        && (!('guidelinesTeacher' in request.resource.data)
+          || (request.resource.data.guidelinesTeacher is list
+            && request.resource.data.guidelinesTeacher.size() <= 30))
+        && (!('guidelinesGeneral' in request.resource.data)
+          || (request.resource.data.guidelinesGeneral is list
+            && request.resource.data.guidelinesGeneral.size() <= 30));
+    }
+
+    // Teacher suspension reasons (v3.10): PRIVATE. The public override
+    // only says status='Suspended'; the reason lives here, readable by
+    // the admin and by the owning claimed teacher only.
+    function validTeacherSuspension(teacherId) {
+      return request.resource.data.keys().hasOnly([
+          'teacherId', 'reason', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'teacherId', 'reason', 'updatedAt'
+        ])
+        && request.resource.data.teacherId == teacherId
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 500
+        && request.resource.data.updatedAt is int
+        && (!('createdAt' in request.resource.data)
+          || request.resource.data.createdAt is int);
+    }
+
+    match /profiles/{uid} {
+      allow get: if signedInAs(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if validProfile(uid);
+      allow update: if (signedInAs(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photo'])
+          && validPhoto(request.resource.data.photo))
+        || (isAdmin() && validAdminProfile());
+      allow delete: if isAdmin();
+    }
+
+    match /{collection}/{uid} {
+      allow get: if collection == 'students info'
+        && (signedInAs(uid) || isAdmin());
+      allow list: if collection == 'students info' && isAdmin();
+      allow create: if collection == 'students info'
+        && (
+          validStudentInfo(uid)
+          || validRegisteredStudentInfo(uid)
+        );
+      allow update: if collection == 'students info'
+        && (
+          validStudentInfo(uid)
+          || linkingStudentInfo(uid)
+          || (isAdmin() && validAdminStudentInfo())
+        );
+      allow delete: if collection == 'students info'
+        && (
+          (signedInAs(uid)
+            && request.auth.token.firebase.sign_in_provider == 'anonymous'
+            && resource.data.status == 'pending_google')
+          || isAdmin()
+        );
+    }
+
+    // Ratings (v3): shared, one per student per teacher per calendar year.
+    // Reads are public because a rating document contains no student name or
+    // email — only an anonymous Firebase uid, a score and anonymous feedback
+    // text. The site only shows averages and counts publicly, and written
+    // feedback only to the teacher it belongs to. The one-rating-per-year
+    // check is done by the app before saving (a query for an existing
+    // rating by this student for this teacher in this year).
+    match /ratings/{ratingId} {
+      allow get, list: if true;
+      allow create: if request.auth != null
+        && request.resource.data.studentUid == request.auth.uid
+        // v3.10: must be a registered, non-suspended student profile.
+        && canRate(request.auth.uid)
+        && request.resource.data.keys().hasOnly([
+          'studentUid', 'teacherId', 'departmentId', 'score',
+          'positive', 'negative', 'improvement', 'year', 'createdAt'
+        ])
+        && request.resource.data.teacherId is string
+        && request.resource.data.teacherId.size() > 0
+        && validDepartment(request.resource.data.departmentId)
+        && request.resource.data.score is int
+        && request.resource.data.score >= 1
+        && request.resource.data.score <= 10
+        && request.resource.data.positive is string
+        && request.resource.data.positive.size() <= 2000
+        && request.resource.data.negative is string
+        && request.resource.data.negative.size() <= 2000
+        && request.resource.data.improvement is string
+        && request.resource.data.improvement.size() <= 2000
+        && request.resource.data.year is int
+        && request.resource.data.createdAt is int;
+      // v3.1: a student may update ONLY their own rating, only for the same
+      // teacher / department / year, score 1-10, same 9 fields.
+      // v3.8: the admin may also edit a rating's score/feedback (the
+      // student, teacher, department, year and date cannot be changed),
+      // and may delete a rating. Nobody else can delete.
+      allow update: if (isAdmin()
+          && request.resource.data.studentUid == resource.data.studentUid
+          && request.resource.data.teacherId == resource.data.teacherId
+          && request.resource.data.departmentId == resource.data.departmentId
+          && request.resource.data.year == resource.data.year
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.keys().hasOnly([
+            'studentUid', 'teacherId', 'departmentId', 'score',
+            'positive', 'negative', 'improvement', 'year', 'createdAt'
+          ])
+          && request.resource.data.score is int
+          && request.resource.data.score >= 1
+          && request.resource.data.score <= 10
+          && request.resource.data.positive is string
+          && request.resource.data.positive.size() <= 2000
+          && request.resource.data.negative is string
+          && request.resource.data.negative.size() <= 2000
+          && request.resource.data.improvement is string
+          && request.resource.data.improvement.size() <= 2000)
+        || (request.auth != null
+        && resource.data.studentUid == request.auth.uid
+        && request.resource.data.studentUid == request.auth.uid
+        // v3.10: a suspended student cannot update their rating either.
+        && canRate(request.auth.uid)
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.departmentId == resource.data.departmentId
+        && request.resource.data.year == resource.data.year
+        && request.resource.data.keys().hasOnly([
+          'studentUid', 'teacherId', 'departmentId', 'score',
+          'positive', 'negative', 'improvement', 'year', 'createdAt'
+        ])
+        && request.resource.data.score is int
+        && request.resource.data.score >= 1
+        && request.resource.data.score <= 10
+        && request.resource.data.positive is string
+        && request.resource.data.positive.size() <= 2000
+        && request.resource.data.negative is string
+        && request.resource.data.negative.size() <= 2000
+        && request.resource.data.improvement is string
+        && request.resource.data.improvement.size() <= 2000
+        && request.resource.data.createdAt is int);
+      allow delete: if isAdmin();
+    }
+
+    // Public teacher photos (v3.4): anyone can read them, so a teacher's
+    // new photo appears to everyone on cards and profile pages. Only the
+    // owning teacher can write their own photo — the rules check their
+    // private profile (which only they can read) to prove they own that
+    // teacherId. No email or other private information is stored here.
+    match /teacher-photos/{teacherId} {
+      allow get, list: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['teacherId', 'photo', 'updatedAt'])
+        && request.resource.data.teacherId == teacherId
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 700000
+        && request.resource.data.updatedAt is int
+        && (
+          isAdmin()
+          || (request.auth != null
+            && !teacherSuspendedByOverride(teacherId)
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).exists
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'teacher'
+            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.teacherId == teacherId)
+        );
+      allow delete: if isAdmin();
+    }
+
+    // One account per device (v3.7): 'devices/{deviceHash}', where the
+    // document ID is a SHA-256 hash of a random ID kept only in that
+    // browser. The document holds ONLY the account uid, its role and
+    // timestamps — no email, name, IP or hardware information. A signed-in
+    // user may read only the one device document they ask for (to check
+    // their own device); nobody can list/browse all devices. An account
+    // can claim a free device only for itself, and can only refresh its
+    // own claim. From v3.8 the admin can list claims and free a device
+    // from the Admin Panel (delete); nobody else can list or delete.
+    match /devices/{deviceHash} {
+      allow get: if request.auth != null;
+      allow list: if isAdmin();
+      allow create: if request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.role in ['student', 'teacher']
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+      allow update: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.role in ['student', 'teacher']
+        && request.resource.data.createdAt is int
+        && request.resource.data.updatedAt is int;
+      allow delete: if isAdmin();
+    }
+
+    // Teacher overrides (v3.8): public read so admin changes appear live
+    // for every visitor; only the admin can create, change or remove an
+    // override (including hiding a teacher or adding a custom teacher).
+    match /teacher-overrides/{teacherId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && validTeacherOverride(teacherId);
+      allow delete: if isAdmin();
+    }
+
+    // Site settings (v3.8): only the one public document exists.
+    // Everyone may read it; only the admin may write or reset it.
+    match /site-settings/{docId} {
+      allow get: if docId == 'public';
+      allow list: if false;
+      allow create, update: if isAdmin() && docId == 'public'
+        && validSiteSettings();
+      allow delete: if isAdmin() && docId == 'public';
+    }
+
+    // Admin-added teacher emails (v3.9): only the admin can read, list,
+    // create, change or remove them. Teachers claim with the exact
+    // approved email through adminApprovedTeacherEmail() above; they
+    // never need to read this collection.
+    match /teacher-emails/{teacherId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isAdmin() && validTeacherEmail(teacherId);
+      allow delete: if isAdmin();
+    }
+
+    // Hashed claim index (v3.9): anyone may read the ONE document for a
+    // hash they already computed from an email they know; nobody can
+    // list/browse it, and only the admin can write it.
+    match /teacher-email-index/{emailHash} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin() && validTeacherEmailIndex();
+      allow delete: if isAdmin();
+    }
+
+    // Teacher suspension reasons (v3.10): admin may read/list/write;
+    // the owning claimed teacher may read only their own reason (so
+    // the suspended message can show it). Nobody else can read it,
+    // and nobody but the admin can list it.
+    match /teacher-suspensions/{teacherId} {
+      allow get: if isAdmin()
+        || (request.auth != null
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).exists
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'teacher'
+          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.teacherId == teacherId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && validTeacherSuspension(teacherId);
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

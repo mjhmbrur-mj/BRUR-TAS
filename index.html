@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a1931">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BRUR-TAS">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>BRUR-TAS — Begum Rokeya University Teachers Assessment System</title>
+<meta name="description" content="BRUR-TAS: Students of Begum Rokeya University, Rangpur rate their own department teachers 1-10, anonymously. Teachers see only their own feedback. Best Teacher per department and University Top 10.">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#/home" data-nav>
+      <img src="icon-192.png" alt="BRUR-TAS logo" class="brand-logo" width="50" height="50">
+      <span class="brand-text"><strong>BRUR-TAS</strong><small>Teachers Assessment System</small></span>
+    </a>
+    <nav class="mainnav" id="mainNav">
+      <a href="#/home" data-route="home">Home</a>
+      <a href="#/departments" data-route="departments">All Departments</a>
+      <a href="#/teachers" data-route="teachers">All Teachers</a>
+      <button type="button" class="install-btn" data-install-btn hidden>📲 Install app</button>
+    </nav>
+    <div class="top-actions" id="topActions"></div>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-controls="mainNav" aria-expanded="false">☰</button>
+  </div>
+</header>
+
+<div class="evalbar">
+  <div class="wrap evalbar-in" id="announcementBar">
+    <span>📅 Evaluation period: <strong>1 January – 31 December 2026</strong></span>
+    <span>🏆 Best Teacher awards announced: <strong>1 January 2027</strong> for 2026</span>
+    <span class="eval-right">🔒 Student feedback is anonymous</span>
+  </div>
+</div>
+
+<main id="app" class="wrap"><section class="section"><div class="card" style="margin-top:24px"><h1 style="font-size:28px">BRUR-TAS</h1><p class="muted">Loading Begum Rokeya University, Rangpur — Teachers Assessment System…</p></div></section></main>
+<noscript><div class="wrap"><p class="notice amber">BRUR-TAS needs JavaScript turned on to show teachers and sign-in.</p></div></noscript>
+
+<footer class="footer">
+  <div class="wrap footer-in">
+    <div class="foot-brand">
+      <img src="icon-192.png" alt="BRUR-TAS logo" width="64" height="64">
+      <div><strong>BRUR-TAS</strong><p>Begum Rokeya University, Rangpur<br>Teachers Assessment System</p></div>
+    </div>
+    <div class="foot-links">
+      <strong>Explore</strong>
+      <a href="#/home">Home</a><a href="#/departments">All Departments</a><a href="#/teachers">All Teachers</a><a href="#/top10">University Top 10</a><a href="#/developer">Developer profile</a>
+    </div>
+    <div class="foot-links">
+      <strong>Guidelines</strong>
+      <a href="#/home?section=rules">Student, teacher &amp; visitor rules ↗</a>
+    </div>
+    <div class="foot-links">
+      <strong>Source</strong>
+      <span>Teacher directory: brur.ac.bd</span>
+      <span id="footerCounts">217 teachers · 22 departments · 6 faculties</span>
+      <a href="https://brur.ac.bd/" target="_blank" rel="noopener">brur.ac.bd ↗</a>
+      <button type="button" class="linklike install-foot-btn" data-install-btn hidden>📲 Install BRUR-TAS app</button>
+      <button class="linklike" id="adminBtn">Developer Admin</button>
+    </div>
+  </div>
+  <div class="foot-bottom">© 2026 BRUR-TAS · Begum Rokeya University, Rangpur — Teachers Assessment System</div>
+</footer>
+
+<!-- Auth modal -->
+<div class="modal-backdrop" id="authModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="modal-x" id="authClose" aria-label="Close">✕</button>
+    <div id="authBody"></div>
+  </div>
+</div>
+
+<!-- Generic modal -->
+<div class="modal-backdrop" id="genericModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="modal-x" id="genericClose" aria-label="Close">✕</button>
+    <div id="genericBody"></div>
+  </div>
+</div>
+
+<!-- First-visit warm welcome + install offer (v3.6) -->
+<div class="modal-backdrop welcome-backdrop" id="welcomeModal" hidden>
+  <div class="modal welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle" aria-describedby="welcomeText">
+    <button class="modal-x" id="welcomeClose" aria-label="Close welcome">✕</button>
+    <div id="welcomeMain">
+      <img src="icon-192.png" alt="BRUR-TAS logo" class="welcome-logo" width="92" height="92">
+      <p class="welcome-eyebrow">Begum Rokeya University, Rangpur</p>
+      <h2 id="welcomeTitle">Welcome to BRUR-TAS! 🎉</h2>
+      <p id="welcomeText">A warm welcome to the <strong>Teachers Assessment System</strong> of Begum Rokeya University, Rangpur. Here you can discover our teachers, see the University Top 10 and Best Teacher awards — and current students can rate their own department's teachers, anonymously.</p>
+      <p class="welcome-ask">Would you like to install <strong>BRUR-TAS as an app</strong> on your phone or computer, so you can open it in one tap in future?</p>
+      <div class="welcome-actions">
+        <button type="button" class="btn gold welcome-yes" id="welcomeYes">Yes, install the app</button>
+        <button type="button" class="btn ghost welcome-no" id="welcomeNo">Not now</button>
+      </div>
+    </div>
+    <div id="welcomeSteps" hidden>
+      <img src="icon-192.png" alt="BRUR-TAS logo" class="welcome-logo" width="72" height="72">
+      <h2 id="welcomeStepsTitle">Install BRUR-TAS</h2>
+      <p id="welcomeStepsIntro">It takes only a few seconds:</p>
+      <ol class="welcome-steps" id="welcomeStepsList"></ol>
+      <div class="welcome-actions">
+        <button type="button" class="btn gold welcome-yes" id="welcomeGotIt">Got it</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script type="module" src="firebase-auth.js"></script>
+</body>
+</html>
