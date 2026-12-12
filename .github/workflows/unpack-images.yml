@@ -1,0 +1,26 @@
+name: Unpack website images
+on:
+  push:
+    paths:
+      - 'images-part-*.txt'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode and extract images
+        run: |
+          cat images-part-*.txt | base64 -d > /tmp/images.tar.gz
+          tar -xzf /tmp/images.tar.gz
+          rm images-part-*.txt
+          ls default-teacher-photos | wc -l
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add BRUR-TAS v3.12 images and teacher photos"
+          git push
