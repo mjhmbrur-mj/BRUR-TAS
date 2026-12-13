@@ -14,7 +14,7 @@
      subpath (https://mjhmbrur-mj.github.io/BRUR--tas/).
    - Bump CACHE_NAME on every release so old caches are deleted.
 */
-const CACHE_NAME = 'brur-tas-v3.12';
+const CACHE_NAME = 'brur-tas-v3.13';
 
 // The 3 home slideshow images (~320 KB total) are precached so the
 // slideshow is instant; default-teacher-photos/*.jpg (159 photos) are

@@ -65,7 +65,7 @@ service cloud.firestore {
     // write a rating directly; this is a safe strengthening — the app
     // always creates the profile before any rating.)
     function canRate(uid) {
-      return get(/databases/$(database)/documents/profiles/$(uid)).exists
+      return exists(/databases/$(database)/documents/profiles/$(uid))
         && get(/databases/$(database)/documents/profiles/$(uid)).data.role == 'student'
         && get(/databases/$(database)/documents/profiles/$(uid)).data.get('suspended', false) == false;
     }
@@ -551,7 +551,7 @@ service cloud.firestore {
           isAdmin()
           || (request.auth != null
             && !teacherSuspendedByOverride(teacherId)
-            && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).exists
+            && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
             && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'teacher'
             && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.teacherId == teacherId)
         );
@@ -642,7 +642,7 @@ service cloud.firestore {
     match /teacher-suspensions/{teacherId} {
       allow get: if isAdmin()
         || (request.auth != null
-          && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).exists
+          && exists(/databases/$(database)/documents/profiles/$(request.auth.uid))
           && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'teacher'
           && get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.teacherId == teacherId);
       allow list: if isAdmin();

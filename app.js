@@ -1563,7 +1563,7 @@ window.submitRating=async function(teacherId, isUpdate){
     render();
   }catch(error){
     console.error('BRUR-TAS rating save failed', error?.code, error?.message, error?.stack);
-    if(error?.code==='permission-denied') toast('Firestore rules blocked this rating. The developer needs to publish the v3 firestore.rules.');
+    if(error?.code==='permission-denied') toast('Firestore rules blocked this rating. The developer needs to publish the latest firestore.rules.');
     else if(error?.code==='unavailable') toast('Could not reach Firestore. Check your internet connection and try again.');
     else toast('Could not save your rating: '+(error?.message||'Please try again.'));
   }
