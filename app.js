@@ -1792,11 +1792,11 @@ let authState={};
 window.openAuth=function(role){
   authState={};
   const body=$('#authBody');
-  if(role==='student') return renderStudentForm();
+  if(role==='student') return renderStudentSignIn();
   if(role==='teacher') return renderTeacherPick(body);
   body.innerHTML=`<h2>Sign in to BRUR-TAS</h2><p class="muted">Choose your role. One email can have only one account.</p>
   <div class="role-pick">
-    <button class="role-card" onclick="openAuth('student')"><span class="role-icon" aria-hidden="true">🎓</span><span class="role-card-copy"><b>Student</b><span class="muted">Submit your information first, then connect Google.</span></span></button>
+    <button class="role-card" onclick="openAuth('student')"><span class="role-icon" aria-hidden="true">🎓</span><span class="role-card-copy"><b>Student</b><span class="muted">New students sign up once. Registered students only sign in with Google.</span></span></button>
     <button class="role-card" onclick="openAuth('teacher')"><span class="role-icon" aria-hidden="true">👩‍🏫</span><span class="role-card-copy"><b>Teacher</b><span class="muted">Use your listed BRUR profile and verified @brur.ac.bd Google account.</span></span></button>
   </div>
   <p class="small muted">Guests can browse everything public without signing in. Only signed-in students can rate.</p>`;
@@ -1863,7 +1863,7 @@ function authErrorMessage(error){
     return 'The Google sign-in popup was blocked. Allow popups for this site and try again.';
   }
   if(error?.code==='auth/credential-already-in-use'){
-    return 'This Google account is already registered. Use the existing-account sign-in option below.';
+    return 'You have already registered. Please use Sign In with this Google account.';
   }
   if(error?.code==='auth/popup-closed-by-user') return 'Google sign-in was cancelled.';
   return error?.message||'Please try again.';
@@ -1910,6 +1910,11 @@ async function completeStudentSignIn(identity, existing, studentInfo){
     }
     const device=await checkDeviceForAccount(identity,'student');
     if(!device.allowed){ await blockDeviceAttempt(); return; }
+    if(authState.studentMode==='signup'){
+      await window.brurFirebaseAuth.signOut();
+      renderStudentSignIn('You have already registered. Please use Sign In with this Google account. Only one registration is allowed.');
+      return;
+    }
     if(studentInfo?.status==='pending_google' && isEligibleBatch(studentInfo.batch)){
       await window.brurFirestoreApi.completeStudentInfo(identity.uid,identity.email);
     }
@@ -1992,15 +1997,35 @@ async function completeExistingStudentSignIn(identity){
   }
   window.brurFirestoreApi.clearStudentInfoDraft();
   await window.brurFirebaseAuth.signOut();
-  openAuth('student');
-  const message=existing?.role==='teacher'
-    ? 'This Google account is registered as a Teacher. Use Teacher sign-in.'
-    : 'No student profile is linked to this Google account. Complete the information form first.';
-  showAuthFailure('Student account not found',new Error(message));
+  if(existing?.role==='teacher'){
+    openAuth('student');
+    showAuthFailure('Account already registered',new Error('This Google account is registered as a Teacher. Use Teacher sign-in.'));
+  }else{
+    renderStudentForm('This Google account is not registered yet. Please complete Sign Up first, only one time.');
+  }
 }
-function renderStudentForm(){
+function studentAuthTabs(active){
+  return `<div class="auth-tabs" role="tablist" aria-label="Student account">
+    <button type="button" role="tab" aria-selected="${active==='signup'}" class="${active==='signup'?'sel':''}" onclick="renderStudentForm()">Sign Up</button>
+    <button type="button" role="tab" aria-selected="${active==='signin'}" class="${active==='signin'?'sel':''}" onclick="renderStudentSignIn()">Sign In</button>
+  </div>`;
+}
+window.renderStudentSignIn=function(message){
+  authState.studentMode='signin';
   const body=$('#authBody');
-  body.innerHTML=`<h2>Student information</h2><p class="muted">Submit this required information first. You can continue with Google after it is saved.</p>
+  body.innerHTML=`<h2>Student Sign In</h2>${studentAuthTabs('signin')}
+  ${message?`<p class="notice amber" role="alert">${esc(message)}</p>`:''}
+  <p class="muted">Already registered? You do not need to give your information again. Just sign in with the same Google account you used for Sign Up.</p>
+  <div style="margin-top:14px"><button class="btn block google-signin-btn" onclick="studentExistingGoogleLogin()">${googleLogo()}<span>Sign in with Google</span></button></div>
+  <p class="small muted" style="text-align:center;margin-top:14px">New student? <button class="linklike" onclick="renderStudentForm()"><strong>Sign Up first</strong></button></p>`;
+  $('#authModal').hidden=false;
+};
+window.renderStudentForm=function(message){
+  authState.studentMode='signup';
+  const body=$('#authBody');
+  body.innerHTML=`<h2>Student Sign Up</h2>${studentAuthTabs('signup')}
+  ${message?`<p class="notice amber" role="alert">${esc(message)}</p>`:''}
+  <p class="muted">First time only: submit this required information, then continue with Google. After registration, you will only use Sign In. Only one registration is allowed from a device, except the admin device.</p>
   <label>Full Name *</label><input id="sName" placeholder="Your full name">
   <label>Department *</label><select id="sDept"><option value="">Select your department…</option>${DEPARTMENTS.map(d=>`<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.faculty)}</option>`).join('')}</select>
   <label>Student ID *</label><input id="sId" placeholder="e.g. 220101001">
@@ -2008,7 +2033,8 @@ function renderStudentForm(){
   <label>Current Semester *</label><select id="sSem"><option value="">Select…</option><option>1st Semester</option><option>2nd Semester</option></select>
   <label>University Batch *</label><select id="sBatch"><option value="">Select your batch…</option>${batchOptions().map(b=>`<option>${esc(b)}</option>`).join('')}</select>
   <p id="studentSubmitError" class="notice red" role="alert" hidden></p>
-  <div style="margin-top:16px"><button id="studentSubmitBtn" class="btn block" onclick="submitStudent()">Submit information</button></div>`;
+  <div style="margin-top:16px"><button id="studentSubmitBtn" class="btn block" onclick="submitStudent()">Submit information and continue</button></div>
+  <p class="small muted" style="text-align:center;margin-top:14px">Already registered? <button class="linklike" onclick="renderStudentSignIn()"><strong>Sign In</strong></button></p>`;
   $('#authModal').hidden=false;
 }
 function renderStudentGoogle(){
@@ -2016,8 +2042,7 @@ function renderStudentGoogle(){
   body.innerHTML=`<h2>Information saved</h2>
   <p class="notice green">Your information is saved privately. Continue with Google to finish student registration.</p>
   <div style="margin-top:14px"><button class="btn block google-signin-btn" onclick="studentGoogleNext()">${googleLogo()}<span>Continue with Google</span></button></div>
-  <p class="small muted" style="text-align:center;margin:14px 0">Already registered?</p>
-  <button class="btn block soft" onclick="studentExistingGoogleLogin()">${googleLogo()}<span>Sign in to existing student account</span></button>`;
+  <p class="small muted" style="text-align:center;margin-top:14px">Already registered? <button class="linklike" onclick="renderStudentSignIn()"><strong>Sign In</strong></button></p>`;
   $('#authModal').hidden=false;
 }
 window.studentExistingGoogleLogin=async function(){
@@ -2058,7 +2083,7 @@ window.submitStudent=async function(){
       // block before saving anything or opening the dashboard.
       const device=await checkDeviceForAccount(identity,'student');
       if(!device.allowed){ await blockDeviceAttempt(); return; }
-      if(existingProfile?.role==='student'){ finishLogin(existingProfile); return; }
+      if(existingProfile?.role==='student'){ await window.brurFirebaseAuth.signOut(); renderStudentSignIn('You have already registered. Please use Sign In with this Google account. Only one registration is allowed.'); return; }
       // No student profile yet: save this form as a registered Google
       // student under the same account, then finish sign-in.
       const studentInfo=await window.brurFirestoreApi.saveRegisteredStudentInfo(data, identity.email);

@@ -863,3 +863,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold-premium);outline
 .developer-role{margin:0 0 8px;font-weight:800;color:#0f5f5c}
 .developer-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
 @media (max-width:640px){.developer-head{flex-direction:column;align-items:flex-start}.developer-actions .btn{flex:1 1 100%;text-align:center}}
+
+/* Student Sign Up / Sign In tabs */
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;margin:14px 0 18px;border:1px solid var(--line);border-radius:999px;background:linear-gradient(135deg,#eef3fb,#fff8e6)}
+.auth-tabs button{border:0;border-radius:999px;padding:11px 14px;background:transparent;color:var(--navy);font-weight:800;cursor:pointer;min-height:44px}
+.auth-tabs button.sel{background:linear-gradient(135deg,var(--navy),#123a7a);color:#fff;box-shadow:0 8px 20px rgba(10,25,49,.22)}
