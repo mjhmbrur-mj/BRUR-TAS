@@ -1126,6 +1126,20 @@ function viewHome(){
         <button class="linklike home-signin" onclick="openAuth()">Sign in to rate</button>
       </div>
     </div>
+    <figure class="home-visual home-anim" aria-label="Animated BRUR-TAS teacher rating illustration">
+      <div class="ha-ring ha-ring-1"></div><div class="ha-ring ha-ring-2"></div>
+      <div class="ha-orbit"><span>🎓</span><span>📚</span><span>⭐</span><span>🏆</span></div>
+      <div class="ha-card">
+        <div class="ha-card-head"><span class="ha-avatar">BRUR</span><div><strong>Teachers Assessment</strong><small>22 Departments · 216 Teachers</small></div><span class="ha-live">LIVE</span></div>
+        <div class="ha-score"><strong>9.6</strong><span>/10</span><em>★★★★★</em></div>
+        <div class="ha-bars"><i style="--w:92%"></i><i style="--w:78%"></i><i style="--w:64%"></i></div>
+        <div class="ha-tags"><span>Anonymous Rating</span><span>Best Teacher</span><span>Top 10</span></div>
+      </div>
+      <span class="ha-chip ha-chip-1">🏆 Best Teacher</span>
+      <span class="ha-chip ha-chip-2">⭐ Student Rating</span>
+      <span class="ha-chip ha-chip-3">🎓 12th–18th Batch</span>
+      <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Teachers Assessment System</span></figcaption>
+    </figure>
   </section>
 
   <div class="home-stats home-reveal" aria-label="University directory totals">

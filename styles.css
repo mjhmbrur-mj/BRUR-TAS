@@ -873,3 +873,29 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold-premium);outline
 .home-video-wrap{aspect-ratio:16/9;min-height:300px;background:#0a1931}
 .home-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 @media (max-width:640px){.home-video-wrap{min-height:230px}}
+
+/* Dynamic home animation (replaces video/image) */
+.home-anim{position:relative;min-height:340px;border-radius:24px;overflow:hidden;background:radial-gradient(circle at 80% 10%,rgba(201,162,39,.45),transparent 34%),linear-gradient(135deg,#07142c,#0b2a5b 55%,#123a7a);box-shadow:0 24px 60px rgba(10,25,49,.28)}
+.ha-ring{position:absolute;border:2px dashed rgba(240,214,122,.55);border-radius:50%;animation:haSpin 24s linear infinite}
+.ha-ring-1{width:420px;height:420px;right:-130px;top:-150px}
+.ha-ring-2{width:280px;height:280px;left:-90px;bottom:-130px;animation-direction:reverse}
+@keyframes haSpin{to{transform:rotate(360deg)}}
+.ha-orbit span{position:absolute;font-size:26px;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));animation:haFloat 4.5s ease-in-out infinite}
+.ha-orbit span:nth-child(1){left:8%;top:12%}.ha-orbit span:nth-child(2){right:10%;top:16%;animation-delay:.7s}
+.ha-orbit span:nth-child(3){left:13%;bottom:24%;animation-delay:1.2s}.ha-orbit span:nth-child(4){right:13%;bottom:27%;animation-delay:1.7s}
+@keyframes haFloat{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-16px) rotate(5deg)}}
+.ha-card{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(82%,390px);padding:20px;border-radius:20px;background:rgba(255,255,255,.96);box-shadow:0 24px 50px rgba(0,0,0,.32);animation:haCard 5s ease-in-out infinite}
+@keyframes haCard{0%,100%{transform:translate(-50%,-52%)}50%{transform:translate(-50%,-48%)}}
+.ha-card-head{display:flex;align-items:center;gap:12px;color:#0a1931}.ha-card-head small{display:block;color:#5b6b82}
+.ha-avatar{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#0a1931,#c9a227);color:#fff;font-weight:900;font-size:12px}
+.ha-live{margin-left:auto;background:#e8f7ee;color:#087f3f;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:900}
+.ha-score{display:flex;align-items:baseline;gap:4px;margin:14px 0 8px;color:#0a1931}.ha-score strong{font-size:44px;line-height:1}.ha-score em{margin-left:auto;color:#c9a227;font-style:normal;letter-spacing:2px;animation:haPulse 1.8s ease-in-out infinite}
+@keyframes haPulse{50%{transform:scale(1.08)}}
+.ha-bars{display:grid;gap:8px}.ha-bars i{display:block;height:10px;border-radius:999px;background:linear-gradient(90deg,#0b2a5b,#c9a227);width:var(--w);animation:haBar 2.8s ease-in-out infinite alternate}
+.ha-bars i:nth-child(2){animation-delay:.35s}.ha-bars i:nth-child(3){animation-delay:.7s}
+@keyframes haBar{from{width:38%}to{width:var(--w)}}
+.ha-tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.ha-tags span{background:#eef3fb;color:#0b2a5b;border-radius:999px;padding:5px 9px;font-size:11px;font-weight:800}
+.ha-chip{position:absolute;z-index:2;background:rgba(255,255,255,.94);color:#0a1931;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;box-shadow:0 12px 26px rgba(0,0,0,.25);animation:haFloat 5s ease-in-out infinite}
+.ha-chip-1{left:5%;top:36%}.ha-chip-2{right:5%;top:40%;animation-delay:.8s}.ha-chip-3{right:8%;bottom:18%;animation-delay:1.4s}
+@media (max-width:640px){.home-anim{min-height:310px}.ha-chip{display:none}.ha-card{width:88%}}
+@media (prefers-reduced-motion:reduce){.home-anim *{animation:none!important}}
