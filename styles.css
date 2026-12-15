@@ -868,3 +868,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold-premium);outline
 .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px;margin:14px 0 18px;border:1px solid var(--line);border-radius:999px;background:linear-gradient(135deg,#eef3fb,#fff8e6)}
 .auth-tabs button{border:0;border-radius:999px;padding:11px 14px;background:transparent;color:var(--navy);font-weight:800;cursor:pointer;min-height:44px}
 .auth-tabs button.sel{background:linear-gradient(135deg,var(--navy),#123a7a);color:#fff;box-shadow:0 8px 20px rgba(10,25,49,.22)}
+
+/* Home video replaces campus image slideshow */
+.home-video-wrap{aspect-ratio:16/9;min-height:300px;background:#0a1931}
+.home-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+@media (max-width:640px){.home-video-wrap{min-height:230px}}

@@ -1062,7 +1062,7 @@ function openModal(html){ $('#genericBody').innerHTML=html; $('#genericModal').h
 function setActive(route){ document.querySelectorAll('[data-route]').forEach(a=>a.classList.toggle('active', a.dataset.route===route)); }
 
 function render(){
-  stopHomeSlideshow();
+  
   if(revealObserver){ revealObserver.disconnect(); revealObserver=null; }
   const mainNav=$('#mainNav');
   if(mainNav) mainNav.classList.remove('open');
@@ -1126,16 +1126,9 @@ function viewHome(){
         <button class="linklike home-signin" onclick="openAuth()">Sign in to rate</button>
       </div>
     </div>
-    <figure class="home-visual home-campus home-slideshow" id="homeSlideshow" tabindex="0" role="group" aria-roledescription="carousel" aria-label="Begum Rokeya University, Rangpur campus photos">
-      <div class="home-slide is-active"><img src="brur-campus.jpg" width="900" height="506" alt="Begum Rokeya University, Rangpur — main gate in daytime" decoding="async" fetchpriority="high">
-        <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Main gate · Teachers Assessment System</span></figcaption></div>
-      <div class="home-slide" aria-hidden="true"><img src="brur-building.jpg" width="1200" height="482" alt="Begum Rokeya University, Rangpur — academic building" loading="lazy" decoding="async">
-        <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Academic building · Teachers Assessment System</span></figcaption></div>
-      <div class="home-slide" aria-hidden="true"><img src="brur-gate-night.jpg" width="1200" height="482" alt="Begum Rokeya University, Rangpur — main gate at night" loading="lazy" decoding="async">
-        <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Main gate at night · Teachers Assessment System</span></figcaption></div>
-      <button type="button" class="home-slide-btn prev" onclick="homeSlideStep(-1)" aria-label="Previous campus photo">‹</button>
-      <button type="button" class="home-slide-btn next" onclick="homeSlideStep(1)" aria-label="Next campus photo">›</button>
-      <div class="home-slide-dots" role="tablist" aria-label="Choose campus photo">${[0,1,2].map(i=>`<button type="button" class="home-slide-dot${i===0?' is-active':''}" onclick="homeSlideGo(${i})" aria-label="Campus photo ${i+1} of 3"></button>`).join('')}</div>
+    <figure class="home-visual home-campus home-video-wrap">
+      <video class="home-video" src="home-video.mp4" poster="home-video-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Bangladesh and Begum Rokeya University, Rangpur — BRUR-TAS home video"></video>
+      <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Teachers Assessment System</span></figcaption>
     </figure>
   </section>
 
@@ -1197,49 +1190,6 @@ function viewHome(){
     </div>
   </section>`;
 }
-/* ---------- home campus slideshow (v3.12) ----------
-   Three BRUR images crossfade automatically every 3 seconds.
-   Pauses on hover / touch / keyboard focus, respects
-   prefers-reduced-motion (no auto-advance), supports swipe and
-   dots/arrows, and the timer is always cleaned up on route change
-   so returning Home never stacks intervals. */
-let homeSlideTimer=null, homeSlideIndex=0, homeSlidePaused=false;
-function stopHomeSlideshow(){ if(homeSlideTimer){ clearInterval(homeSlideTimer); homeSlideTimer=null; } }
-function showHomeSlide(i){
-  const box=$('#homeSlideshow'); if(!box) return;
-  const slides=[...box.querySelectorAll('.home-slide')];
-  if(!slides.length) return;
-  homeSlideIndex=((i%slides.length)+slides.length)%slides.length;
-  slides.forEach((s,j)=>{ s.classList.toggle('is-active',j===homeSlideIndex); s.setAttribute('aria-hidden',String(j!==homeSlideIndex)); });
-  box.querySelectorAll('.home-slide-dot').forEach((d,j)=>d.classList.toggle('is-active',j===homeSlideIndex));
-}
-function startHomeSlideshow(){
-  stopHomeSlideshow();
-  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  homeSlideTimer=setInterval(()=>{ if(!homeSlidePaused && !document.hidden) showHomeSlide(homeSlideIndex+1); },3000);
-}
-window.homeSlideGo=function(i){ showHomeSlide(i); startHomeSlideshow(); };
-window.homeSlideStep=function(d){ showHomeSlide(homeSlideIndex+d); startHomeSlideshow(); };
-function initHomeSlideshow(){
-  const box=$('#homeSlideshow'); if(!box) return;
-  homeSlideIndex=0; homeSlidePaused=false; showHomeSlide(0);
-  const pause=()=>{ homeSlidePaused=true; }, resume=()=>{ homeSlidePaused=false; };
-  box.addEventListener('mouseenter',pause); box.addEventListener('mouseleave',resume);
-  box.addEventListener('focusin',pause); box.addEventListener('focusout',resume);
-  let touchX=null;
-  box.addEventListener('touchstart',e=>{ pause(); touchX=e.touches[0]?.clientX??null; },{passive:true});
-  box.addEventListener('touchend',e=>{
-    const x=e.changedTouches[0]?.clientX;
-    if(touchX!=null && x!=null && Math.abs(x-touchX)>40) showHomeSlide(homeSlideIndex+(x<touchX?1:-1));
-    touchX=null; resume();
-  },{passive:true});
-  box.addEventListener('keydown',e=>{
-    if(e.key==='ArrowLeft'){ e.preventDefault(); homeSlideStep(-1); }
-    if(e.key==='ArrowRight'){ e.preventDefault(); homeSlideStep(1); }
-  });
-  startHomeSlideshow();
-}
-
 /* ---------- developer profile (v3.12) ---------- */
 function viewDeveloper(){
   return `<section class="section page-section">
@@ -1264,7 +1214,7 @@ function viewDeveloper(){
 }
 
 function bindHome(){
-  initHomeSlideshow();
+  
   const inp=$('#homeSearch'); if(!inp) return;
   inp.addEventListener('keydown', e=>{ if(e.key==='Enter') doHomeSearch(); });
   inp.addEventListener('input', doHomeSearch);
