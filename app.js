@@ -1126,10 +1126,6 @@ function viewHome(){
         <button class="linklike home-signin" onclick="openAuth()">Sign in to rate</button>
       </div>
     </div>
-    <figure class="home-visual home-campus home-video-wrap">
-      <video class="home-video" src="home-video.mp4" poster="home-video-poster.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Bangladesh and Begum Rokeya University, Rangpur — BRUR-TAS home video"></video>
-      <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Teachers Assessment System</span></figcaption>
-    </figure>
   </section>
 
   <div class="home-stats home-reveal" aria-label="University directory totals">
