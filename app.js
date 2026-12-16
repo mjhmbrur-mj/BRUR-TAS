@@ -2248,6 +2248,7 @@ let adminStudentSel=null;
 const adminSearch={teachers:'', students:'', ratings:''};
 let adminTeacherFilter='all'; // 'all' | 'missing' | 'has' | 'suspended' (v3.9/v3.10)
 let adminStudentFilter='all'; // 'all' | 'suspended' (v3.10)
+let adminStudentDept='all'; // departmentId or 'all' — students by department
 let adminTeacherSuspensions={}; // teacherId -> private suspension doc (admin only)
 // v3.10 pagination: admin lists render 50 rows at a time so a big
 // student/rating/device list never freezes the panel. Search/filter
@@ -2374,6 +2375,7 @@ function adminTabsHtml(){
 window.adminSetTab=function(tab){ adminTab=tab; render(); };
 window.adminSetTeacherFilter=function(filter){ adminTeacherFilter=filter; adminTeacherSel=null; adminShowCount.teachers=ADMIN_PAGE_SIZE; render(); };
 window.adminSetStudentFilter=function(filter){ adminStudentFilter=filter; adminStudentSel=null; adminShowCount.students=ADMIN_PAGE_SIZE; render(); };
+window.adminSetStudentDept=function(deptId){ adminStudentDept=deptId||'all'; adminStudentSel=null; adminShowCount.students=ADMIN_PAGE_SIZE; render(); };
 window.adminShowMissingEmailTeachers=function(){ adminTab='teachers'; adminTeacherFilter='missing'; adminTeacherSel=null; render(); };
 window.adminSearchChanged=function(kind, value){
   adminSearch[kind]=value;
@@ -3080,13 +3082,15 @@ async function adminSyncTeacherSuspensionDoc(t, newStatus){
 function adminStudentsListHtml(){
   const q=adminSearch.students.trim().toLowerCase();
   const students=(adminData.profiles||[]).filter(p=>p.role==='student')
+    .filter(p=>adminStudentDept==='all' || p.departmentId===adminStudentDept)
     .filter(p=>adminStudentFilter!=='suspended' || p.suspended===true)
     .filter(p=>!q||(p.fullName||'').toLowerCase().includes(q)||(p.email||'').toLowerCase().includes(q)||(p.studentId||'').toLowerCase().includes(q)||(deptById(p.departmentId)?.name||'').toLowerCase().includes(q))
     .sort((a,b)=>(a.fullName||'').localeCompare(b.fullName||''));
   const pending=(adminData.studentInfo||[]).filter(x=>x.status==='pending_google')
+    .filter(x=>adminStudentDept==='all' || x.departmentId===adminStudentDept)
     .filter(x=>!q||(x.fullName||'').toLowerCase().includes(q)||(x.studentId||'').toLowerCase().includes(q));
   const shownStudents=students.slice(0, adminShowCount.students);
-  let html=`<p class="results-meta">${students.length} registered student${students.length===1?'':'s'}${adminStudentFilter==='suspended'?' suspended':''} · showing ${shownStudents.length} of ${students.length}</p>`;
+  let html=`<h3>${adminStudentDept==='all'?'All departments':esc(deptById(adminStudentDept)?.name||'Department')} — students</h3><p class="results-meta">${students.length} registered student${students.length===1?'':'s'}${adminStudentFilter==='suspended'?' suspended':''} · showing ${shownStudents.length} of ${students.length}</p>`;
   html+=students.length?shownStudents.map(p=>{
     const given=(adminData.ratings||[]).filter(r=>r.studentUid===p.id).length;
     return `<div class="feedback admin-row"><div class="f-meta">
@@ -3162,14 +3166,38 @@ function adminStudentsHtml(){
     adminStudentSel=null;
   }
   const allStudents=(adminData.profiles||[]).filter(p=>p.role==='student');
+  const allPending=(adminData.studentInfo||[]).filter(x=>x.status==='pending_google');
   const suspendedCount=allStudents.filter(p=>p.suspended===true).length;
   const chip=(id,label)=>`<button type="button" class="admin-chip ${adminStudentFilter===id?'active':''}" aria-pressed="${adminStudentFilter===id}" onclick="adminSetStudentFilter(${jsArg(id)})">${label}</button>`;
+  const deptCards=DEPARTMENTS.map(d=>{
+    const reg=allStudents.filter(p=>p.departmentId===d.id);
+    const pend=allPending.filter(x=>x.departmentId===d.id).length;
+    const susp=reg.filter(p=>p.suspended===true).length;
+    const ratings=(adminData.ratings||[]).filter(r=>reg.some(p=>p.id===r.studentUid)).length;
+    return `<button type="button" class="card admin-dept-card ${adminStudentDept===d.id?'active':''}" onclick="adminSetStudentDept(${jsArg(d.id)})">
+      <strong>${esc(d.name)}</strong><span class="small muted">${esc(d.faculty)}</span>
+      <span class="admin-dept-nums"><b>${reg.length}</b> registered · <b>${pend}</b> pending${susp?` · <b class="red-text">${susp}</b> suspended`:''} · <b>${ratings}</b> ratings given</span>
+    </button>`;
+  }).join('');
   return `
+  <h3>Students by department</h3>
+  <p class="small muted">Tap a department to see only its students below, so any problem can be identified quickly.</p>
+  <div class="grid admin-dept-grid">
+    <button type="button" class="card admin-dept-card ${adminStudentDept==='all'?'active':''}" onclick="adminSetStudentDept('all')">
+      <strong>All departments</strong><span class="small muted">Every registered student</span>
+      <span class="admin-dept-nums"><b>${allStudents.length}</b> registered · <b>${allPending.length}</b> pending${suspendedCount?` · <b class="red-text">${suspendedCount}</b> suspended`:''}</span>
+    </button>
+    ${deptCards}
+  </div>
   <div class="admin-chips" role="group" aria-label="Filter students">
     ${chip('all',`All students (${allStudents.length})`)}
     ${chip('suspended',`⛔ Suspended (${suspendedCount})`)}
   </div>
   <div class="toolbar directory-toolbar">
+    <select aria-label="Choose department" onchange="adminSetStudentDept(this.value)">
+      <option value="all" ${adminStudentDept==='all'?'selected':''}>All departments</option>
+      ${DEPARTMENTS.map(d=>`<option value="${esc(d.id)}" ${adminStudentDept===d.id?'selected':''}>${esc(d.name)} (${allStudents.filter(p=>p.departmentId===d.id).length})</option>`).join('')}
+    </select>
     <input aria-label="Search students (admin)" placeholder="Search student name, email, ID or department…" value="${esc(adminSearch.students)}" oninput="adminSearchChanged('students',this.value)">
   </div>
   <div id="adminStudentsList">${adminStudentsListHtml()}</div>`;

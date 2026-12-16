@@ -904,3 +904,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold-premium);outline
 .faculty-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
 .faculty-card h3{color:var(--navy);margin-bottom:12px}
 .faculty-card p{padding:10px 0;border-top:1px solid var(--line)}
+
+/* Admin students by department */
+.admin-dept-grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-bottom:16px}
+.admin-dept-card{text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit}
+.admin-dept-card:hover{transform:translateY(-2px)}
+.admin-dept-card.active{outline:3px solid var(--gold);background:linear-gradient(160deg,#fff8e6,#fff)}
+.admin-dept-nums{font-size:.9rem;color:var(--muted)}
+.red-text{color:#b42318}
