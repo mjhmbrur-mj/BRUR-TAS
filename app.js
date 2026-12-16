@@ -748,6 +748,16 @@ function rankTeachers(list){
 function top10(){
   return rankTeachers(visibleTeachers()).slice(0,10);
 }
+function facultyTop3(faculty){
+  return rankTeachers(visibleTeachers().filter(t=>t.faculty===faculty)).slice(0,3);
+}
+function facultyTop3Html(){
+  const faculties=[...new Set(DEPARTMENTS.map(d=>d.faculty))];
+  return `<div class="grid faculty-grid">${faculties.map(f=>{
+    const top=facultyTop3(f);
+    return `<div class="card faculty-card page-reveal"><h3>${esc(f)}</h3>${top.length?top.map((x,i)=>`<p><strong>#${i+1}</strong> <a href="#/teacher/${esc(x.t.id)}">${esc(x.t.name)}</a><br><span class="small muted">${esc(x.t.department)} · ${fmtAvg(x.s.avg)}/10 · ${x.s.count} ratings</span></p>`).join(''):'<p class="muted">No ratings yet this year.</p>'}</div>`;
+  }).join('')}</div>`;
+}
 function bestTeachersOf(deptId){
   const ranked=rankTeachers(teachersOf(deptId));
   if(!ranked.length) return [];
@@ -760,7 +770,6 @@ function bestTeachersOf(deptId){
 function teacherCard(x, opts={}){
   const t=x.t||x, s=x.s||getStats(t);
   const suspended=isTeacherSuspended(t);
-  const best=!suspended && bestTeachersOf(t.departmentId).some(b=>b.t.id===t.id);
   return `<article class="card teacher-card page-reveal">
     <div class="t-head">${avatarHtml(t,'',{eager:!!opts.eager})}
       <div class="who"><div class="t-name"><a href="#/teacher/${esc(t.id)}">${esc(t.name)}</a>${t.isTest?` <span class="badge gold">TEST</span>`:''}${suspended?` <span class="badge red">Suspended</span>`:t.status?` <span class="badge grey">${esc(t.status)}</span>`:''}</div>
@@ -770,7 +779,7 @@ function teacherCard(x, opts={}){
       ${opts.rank?`<div class="rank-no">#${opts.rank}</div>`:''}
     </div>
     <div class="rating-line"><span class="score">${s.count?fmtAvg(s.avg):'—'}<small>/10</small></span><span class="stars">${s.count?stars(s.avg):'☆☆☆☆☆'}</span><span class="small muted">${s.count} rating${s.count===1?'':'s'} in ${YEAR}</span></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${best?'<span class="badge gold">🏆 Best Teacher · '+esc(t.department)+'</span>':''}<a class="btn soft sm" href="#/teacher/${esc(t.id)}">View profile</a>${(t.status||suspended)?'':`<a class="btn sm" href="#/teacher/${esc(t.id)}">Rate</a>`}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn soft sm" href="#/teacher/${esc(t.id)}">View profile</a>${(t.status||suspended)?'':`<a class="btn sm" href="#/teacher/${esc(t.id)}">Rate</a>`}</div>
   </article>`;
 }
 function distHtml(s){
@@ -1133,9 +1142,9 @@ function viewHome(){
         <div class="ha-card-head"><span class="ha-avatar">BRUR</span><div><strong>Teachers Assessment</strong><small>22 Departments · 216 Teachers</small></div><span class="ha-live">LIVE</span></div>
         <div class="ha-score"><strong>9.6</strong><span>/10</span><em>★★★★★</em></div>
         <div class="ha-bars"><i style="--w:92%"></i><i style="--w:78%"></i><i style="--w:64%"></i></div>
-        <div class="ha-tags"><span>Anonymous Rating</span><span>Best Teacher</span><span>Top 10</span></div>
+        <div class="ha-tags"><span>Anonymous Rating</span><span>Faculty Top 3</span><span>Top 10</span></div>
       </div>
-      <span class="ha-chip ha-chip-1">🏆 Best Teacher</span>
+      <span class="ha-chip ha-chip-1">🏆 Faculty Top 3</span>
       <span class="ha-chip ha-chip-2">⭐ Student Rating</span>
       <span class="ha-chip ha-chip-3">🎓 12th–18th Batch</span>
       <figcaption class="home-campus-caption"><strong>Begum Rokeya University, Rangpur</strong><span>Teachers Assessment System</span></figcaption>
@@ -1154,6 +1163,14 @@ function viewHome(){
       <a href="#/top10">See full ranking <span aria-hidden="true">→</span></a>
     </div>
     <div class="grid teachers home-teachers">${featuredTeachers.map((x,i)=>teacherCard(x,{rank:i+1,eager:true})).join('')||'<p class="empty-state">No ratings yet this year.</p>'}</div>
+  </section>
+
+  <section class="section home-section home-reveal">
+    <div class="section-head">
+      <div><span class="home-section-kicker">Faculty ranking · ${YEAR}</span><h2>Faculty Top 3</h2></div>
+      <a href="#/top10">See rankings <span aria-hidden="true">→</span></a>
+    </div>
+    ${facultyTop3Html()}
   </section>
 
   <section class="section home-section home-reveal">
@@ -1214,7 +1231,7 @@ function viewDeveloper(){
           <p class="muted">BBA student, Department of Finance and Banking,<br>Begum Rokeya University, Rangpur (BRUR).</p>
         </div>
       </div>
-      <p>BRUR-TAS was built so BRUR students can rate their own department's teachers fairly and anonymously, teachers can see their own feedback, and everyone can see the Best Teacher of each department and the university Top 10.</p>
+      <p>BRUR-TAS was built so BRUR students can rate their own department's teachers fairly and anonymously, teachers can see their own feedback, and everyone can see the Faculty Top 3 and the university Top 10, while a teacher's departmental ranking is private in their own dashboard.</p>
       <div class="developer-actions">
         <a class="btn gold" href="https://mdjunaed.blogspot.com/" target="_blank" rel="noopener">Visit my portfolio website ↗</a>
         <a class="btn soft" href="mailto:mjhmbrur@gmail.com">Email the developer</a>
@@ -1343,25 +1360,20 @@ function viewDepartment(deptId, q=''){
   const d=deptById(deptId); if(!d) return '<section class="section"><h1>Department not found</h1><p><a href="#/departments">Back to all departments</a></p></section>';
   const query=q.toLowerCase();
   let list=teachersOf(deptId).filter(t=>!query||t.name.toLowerCase().includes(query)||t.designation.toLowerCase().includes(query));
-  const ranked=rankTeachers(list);
-  const ratedIds=new Set(ranked.map(x=>x.t.id));
-  const directory=[...ranked.map(x=>x.t), ...list.filter(t=>!ratedIds.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name))];
-  const best=bestTeachersOf(deptId);
+  const directory=[...list].sort((a,b)=>a.name.localeCompare(b.name));
   const u=currentUser();
   return `<section class="section page-section">
     <header class="page-intro dept-hero dept-theme page-reveal" style="${deptThemeStyle(deptId)}">
       <div class="dept-hero-copy"><p class="page-breadcrumb"><a href="#/departments">All Departments</a> <span aria-hidden="true">/</span> ${esc(d.faculty)}</p>
       <span class="page-kicker">${esc(d.faculty)}</span><h1>${esc(d.name)}</h1>
-      <p>Browse the department's teachers and their public ratings.</p>
-      ${best.length?`<p class="dept-hero-best">🏆 Best Teacher ${YEAR}${best.length>1?' (Joint)':''}: ${best.map(b=>`<a href="#/teacher/${esc(b.t.id)}">${esc(b.t.name)}</a>`).join(' · ')}</p>`:''}</div>
+      <p>Browse the department's teachers and their public ratings.</p></div>
       <div class="dept-hero-side">${deptIconHtml(deptId,'dept-hero-icon')}
       <div class="page-count"><strong>${teachersOf(deptId).length}</strong><span>teachers</span></div></div>
     </header>
-    ${best.length?`<div class="notice amber best-banner page-reveal">🏆 <strong>Best Teacher ${YEAR}${best.length>1?' (Joint)':''}:</strong> ${best.map(b=>`<a href="#/teacher/${esc(b.t.id)}">${esc(b.t.name)}</a>`).join(' · ')}</div>`:''}
     ${u&&u.role==='student'&&u.departmentId!==deptId?`<div class="notice red">You are a ${esc(deptById(u.departmentId)?.name||'')} student. You can browse this department, but you can only rate teachers of your own department.</div>`:''}
     ${u&&u.role==='student'&&u.departmentId===deptId?`<div class="notice green">You are signed in as a ${esc(d.name)} student — you can rate these teachers.</div>`:''}
     <div class="toolbar directory-toolbar page-reveal"><input id="tSearch" aria-label="Search teachers in this department" placeholder="Search teachers…" value="${esc(q)}"><button class="btn" onclick="location.hash='#/department/'+${jsArg(deptId)}+'?q='+encodeURIComponent(document.getElementById('tSearch').value)">Search</button></div>
-    <p class="results-meta">${list.length} teacher${list.length===1?'':'s'} · rated teachers first</p>
+    <p class="results-meta">${list.length} teacher${list.length===1?'':'s'} · departmental ranking is private to each teacher</p>
     <div class="grid teachers">${directory.map((t,i)=>teacherCard(t,{eager:i<12})).join('')||'<p class="empty-state">No teachers match that search.</p>'}</div>
   </section>`;
 }
@@ -1370,9 +1382,7 @@ function viewTeachers(params){
   const q=(params.get('q')||'').toLowerCase();
   const dept=params.get('dept')||'';
   let list=visibleTeachers().filter(t=>(!q||t.name.toLowerCase().includes(q)||t.department.toLowerCase().includes(q)||t.designation.toLowerCase().includes(q)) && (!dept||t.departmentId===dept));
-  const ranked=rankTeachers(list);
-  const ratedIds=new Set(ranked.map(x=>x.t.id));
-  const directory=[...ranked.map(x=>x.t), ...list.filter(t=>!ratedIds.has(t.id)).sort((a,b)=>a.name.localeCompare(b.name))];
+  const directory=[...list].sort((a,b)=>a.name.localeCompare(b.name));
   const rankedTop=top10();
   if(params.get('view')==='top10'){
     return `<section class="section page-section">
@@ -1383,6 +1393,7 @@ function viewTeachers(params){
       </header>
       <div class="page-count"><strong>${rankedTop.length}</strong><span>top teachers</span></div>
       <div class="grid teachers">${rankedTop.map((x,i)=>teacherCard(x,{rank:i+1,eager:true})).join('')||'<p class="empty-state">No ratings yet this year.</p>'}</div>
+      <section class="section"><div class="section-head"><div><span class="home-section-kicker">Faculty ranking · ${YEAR}</span><h2>Faculty Top 3</h2></div></div>${facultyTop3Html()}</section>
     </section>`;
   }
   return `<section class="section page-section">
@@ -1410,7 +1421,6 @@ function viewTeacher(id, isEdit){
   if(!t||t.hidden) return '<section class="section"><h1>Teacher not found</h1><p><a href="#/teachers">Back to all teachers</a></p></section>';
   const s=getStats(t);
   const suspended=isTeacherSuspended(t);
-  const best=!suspended && bestTeachersOf(t.departmentId).some(b=>b.t.id===t.id);
   const u=currentUser();
   const claims=getClaims();
   const isOwnTeacher = u && u.role==='teacher' && u.teacherId===t.id;
@@ -1460,7 +1470,7 @@ function viewTeacher(id, isEdit){
       <p class="muted">${esc(t.designation)} · ${esc(t.faculty)}${suspended?` · <span class="badge red">Suspended</span>`:t.status?` · <span class="badge grey">${esc(t.status)}</span>`:''}</p>
       <p>${deptChipHtml(t)}</p>
       <p class="small">BRUR profile: <a href="${esc(safeHttpUrl(t.profileUrl))}" target="_blank" rel="noopener">View on brur.ac.bd ↗</a></p>
-      <p>${best?'<span class="badge gold">🏆 Best Teacher · '+esc(t.department)+' '+YEAR+'</span> ':''}${claims[t.id]?'<span class="badge green">✓ Verified teacher account</span>':'<span class="badge grey">Not yet claimed — teacher sign-up required</span>'}</p></div></div>
+      <p>${claims[t.id]?'<span class="badge green">✓ Verified teacher account</span>':'<span class="badge grey">Not yet claimed — teacher sign-up required</span>'}</p></div></div>
       <div class="rating-line" style="margin-top:14px"><span class="score">${s.count?fmtAvg(s.avg):'—'}<small>/10</small></span><span class="stars">${s.count?stars(s.avg):'☆☆☆☆☆'}</span><span>${s.count} rating${s.count===1?'':'s'} in ${YEAR}</span></div>
       <h3 style="margin-top:18px">Rating distribution</h3>${distHtml(s)}
     </div>
@@ -1581,8 +1591,6 @@ function viewStudentDashboard(){
   const ratedIds=new Set(mine.map(r=>r.teacherId));
   const left=rateable.filter(t=>!ratedIds.has(t.id));
   const avgGiven=mine.length? mine.reduce((s,r)=>s+r.score,0)/mine.length : 0;
-  const best=bestTeachersOf(u.departmentId);
-  const deptTop=rankTeachers(myTeachers).slice(0,3);
   return `<section class="section page-section">
   <header class="page-intro page-reveal">
     <div><span class="page-kicker">Student dashboard · ${YEAR}</span><h1>Welcome, ${esc(u.fullName.split(' ')[0])}</h1>
@@ -1605,10 +1613,7 @@ function viewStudentDashboard(){
       <p><a class="btn soft" href="#/department/${esc(u.departmentId)}">See all my department's teachers →</a></p>
     </div>
   </div>
-  <div class="card page-reveal" style="margin-top:14px"><h3>${esc(dept?.name||'My department')} — top teachers</h3>
-    ${best.length?`<p class="notice amber best-banner">🏆 <strong>Best Teacher ${YEAR}${best.length>1?' (Joint)':''}:</strong> ${best.map(b=>`<a href="#/teacher/${esc(b.t.id)}">${esc(b.t.name)}</a> (${fmtAvg(b.s.avg)}/10, ${b.s.count} ratings)`).join(' · ')}</p>`:''}
-    ${deptTop.length? deptTop.map((x,i)=>`<p>#${i+1} <a href="#/teacher/${esc(x.t.id)}">${esc(x.t.name)}</a> — <strong>${fmtAvg(x.s.avg)}/10</strong> (${x.s.count} ratings)</p>`).join('') : `<p class="muted">No ratings yet in ${YEAR} for this department.</p>`}
-  </div>
+  <div class="card page-reveal" style="margin-top:14px"><h3>Public rankings</h3><p class="muted">Departmental ranking is private to each teacher. Everyone can see the University Top 10 and Faculty Top 3.</p><p><a class="btn soft" href="#/top10">See University Top 10 & Faculty Top 3 →</a></p></div>
   </section>`;
 }
 function viewTeacherDashboard(){
@@ -1621,7 +1626,6 @@ function viewTeacherDashboard(){
   const claims=getClaims();
   const claimed=!!claims[t.id];
   const dRank=deptRankOf(t), uRank=uniRankOf(t);
-  const best=!isTeacherSuspended(t) && bestTeachersOf(t.departmentId).some(b=>b.t.id===t.id);
   const feedback=getFeedbackFor(t);
   return `<section class="section page-section">
   <header class="page-intro page-reveal">
@@ -1634,10 +1638,9 @@ function viewTeacherDashboard(){
   <div class="grid dash-grid page-reveal">
     <div class="card dash-stat"><strong>${s.count?fmtAvg(s.avg):'—'}</strong><span>My average rating /10</span></div>
     <div class="card dash-stat"><strong class="count-up" data-count="${s.count}">0</strong><span>Total ratings in ${YEAR}</span></div>
-    <div class="card dash-stat"><strong>${dRank?'#'+dRank:'—'}</strong><span>My rank in ${esc(t.department)}</span></div>
+    <div class="card dash-stat"><strong>${dRank?'#'+dRank:'—'}</strong><span>My private departmental rank in ${esc(t.department)} — only I can see this</span></div>
     <div class="card dash-stat"><strong>${uRank?'#'+uRank:'—'}</strong><span>My rank in University Top 10</span></div>
   </div>
-  ${best?`<div class="notice amber page-reveal">🏆 <strong>You are the Best Teacher of ${esc(t.department)} for ${YEAR}.</strong></div>`:''}
   <div class="grid two">
     <div class="card page-reveal"><h3>Rating distribution</h3>${distHtml(s)}<p class="small muted" style="margin-top:10px">Based on ${s.count} rating${s.count===1?'':'s'} in ${YEAR}.</p></div>
     <div class="card page-reveal"><h3>Your profile</h3>
@@ -2545,7 +2548,6 @@ function adminTeacherDetailHtml(t){
   const s=getStats(t);
   const feedback=(adminData.ratings||[]).filter(r=>r.teacherId===t.id);
   const dRank=deptRankOf(t), uRank=uniRankOf(t);
-  const best=bestTeachersOf(t.departmentId).some(b=>b.t.id===t.id);
   const claimedProfile=(adminData.profiles||[]).find(p=>p.role==='teacher'&&p.teacherId===t.id);
   const email=adminTeacherEmail(t);
   const adminSet=!!adminTeacherEmails[t.id];
@@ -2557,9 +2559,9 @@ function adminTeacherDetailHtml(t){
     <div class="t-head teacher-title-row">${avatarHtml(t,'lg')}
       <div class="who"><h2 style="margin-bottom:4px">${esc(t.name)}${t.isTest?' <span class="badge gold">TEST</span>':''}${t.isCustom?' <span class="badge navy">Added by admin</span>':''}${t.hidden?' <span class="badge red">Hidden from visitors</span>':''}${isTeacherSuspended(t)?' <span class="badge red">Suspended</span>':''}${email?'':' <span class="badge amber">📧 No email yet</span>'}</h2>
       <p class="muted">${esc(t.designation)} · ${esc(t.department)} · ${esc(t.faculty)}${t.status?` · <span class="badge grey">${esc(t.status)}</span>`:''}</p>
-      ${isTeacherSuspended(t)?`<p class="notice red small">⛔ <strong>This teacher is suspended.</strong> Students cannot rate them, they are excluded from Top 10 / Best Teacher / featured teachers, and they cannot claim or sign in. Existing ratings are preserved and return on unsuspend.${adminTeacherSuspensions[t.id]?.reason?`<br>Reason (private, admin + this teacher only): ${esc(adminTeacherSuspensions[t.id].reason)}`:''}</p>`:''}
+      ${isTeacherSuspended(t)?`<p class="notice red small">⛔ <strong>This teacher is suspended.</strong> Students cannot rate them, they are excluded from Top 10 / Faculty Top 3 / featured teachers, and they cannot claim or sign in. Existing ratings are preserved and return on unsuspend.${adminTeacherSuspensions[t.id]?.reason?`<br>Reason (private, admin + this teacher only): ${esc(adminTeacherSuspensions[t.id].reason)}`:''}</p>`:''}
       <p class="small">Email (admin only, never shown publicly): <strong>${esc(email||'— none yet —')}</strong>${adminSet?' <span class="badge navy">Added by admin</span>':email?' <span class="badge grey">Listed for this teacher</span>':''}<br>
-      Account: ${claimedProfile?`✓ claimed by ${esc(claimedProfile.email)}`:'not claimed yet'} · Department rank: ${dRank?'#'+dRank:'—'} · University Top 10: ${uRank?'#'+uRank:'—'}${best?' · 🏆 Best Teacher of '+esc(t.department):''}</p>
+      Account: ${claimedProfile?`✓ claimed by ${esc(claimedProfile.email)}`:'not claimed yet'} · Department rank: ${dRank?'#'+dRank:'—'} · University Top 10: ${uRank?'#'+uRank:'—'}</p>
       ${email?'':'<p class="notice amber small">📧 This teacher has no email yet, so they cannot sign in. When they contact you and give you their email, tap <strong>Add email</strong> — no code needed.</p>'}
       <div class="admin-actions"><button class="btn ${email?'soft':'gold'}" onclick="adminEditTeacherEmail(${jsArg(t.id)})">${email?'✏️ Update email':'📧 Add email'}</button>
       ${isTeacherSuspended(t)
@@ -3022,7 +3024,7 @@ window.adminSuspendTeacher=function(id){
   const t=teacherById(id); if(!t) return;
   openModal(`<h2>⛔ Suspend teacher</h2>
   <p class="muted"><strong>${esc(t.name)}</strong> · ${esc(t.designation)} · ${esc(t.department)}</p>
-  <p class="small">Students will not be able to rate this teacher, they will be excluded from Top 10, Best Teacher and featured teachers, and they cannot claim or sign in while suspended. Their existing ratings are preserved and return when you unsuspend them. The reason is private — only you and this teacher can see it, never visitors.</p>
+  <p class="small">Students will not be able to rate this teacher, they will be excluded from Top 10, Faculty Top 3 and featured teachers, and they cannot claim or sign in while suspended. Their existing ratings are preserved and return when you unsuspend them. The reason is private — only you and this teacher can see it, never visitors.</p>
   <label>Reason (optional, private)</label>
   <textarea id="suspendTeacherReason" maxlength="500" placeholder="e.g. Suspended by the university until further notice"></textarea>
   <div style="margin-top:14px;display:grid;gap:10px">
@@ -3043,12 +3045,12 @@ window.adminConfirmSuspendTeacher=async function(id){
     adminTeacherSuspensions[id]={id, teacherId:id, reason, updatedAt:now};
     await adminWriteOverride(t, {status:'Suspended', suspended:true, suspendedAt:now});
     $('#genericModal').hidden=true;
-    await adminAfterWrite(t.name+' suspended. Students cannot rate them and they are out of Top 10 / Best Teacher until unsuspended.');
+    await adminAfterWrite(t.name+' suspended. Students cannot rate them and they are out of Top 10 / Faculty Top 3 until unsuspended.');
   }catch(error){ toast('Could not suspend teacher: '+authErrorMessage(error)); }
 };
 window.adminUnsuspendTeacher=async function(id){
   const t=teacherById(id); if(!t) return;
-  if(!confirm('Unsuspend '+(t.name||'this teacher')+'? They will be Active again, students can rate them, and their preserved ratings count in Top 10 / Best Teacher again.')) return;
+  if(!confirm('Unsuspend '+(t.name||'this teacher')+'? They will be Active again, students can rate them, and their preserved ratings count in Top 10 / Faculty Top 3 again.')) return;
   try{
     try{ await window.brurFirestoreApi.adminDeleteDocument('teacher-suspensions', id); }catch(e){}
     delete adminTeacherSuspensions[id];

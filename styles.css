@@ -899,3 +899,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold-premium);outline
 .ha-chip-1{left:5%;top:36%}.ha-chip-2{right:5%;top:40%;animation-delay:.8s}.ha-chip-3{right:8%;bottom:18%;animation-delay:1.4s}
 @media (max-width:640px){.home-anim{min-height:310px}.ha-chip{display:none}.ha-card{width:88%}}
 @media (prefers-reduced-motion:reduce){.home-anim *{animation:none!important}}
+
+/* Faculty Top 3 public ranking */
+.faculty-grid{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.faculty-card h3{color:var(--navy);margin-bottom:12px}
+.faculty-card p{padding:10px 0;border-top:1px solid var(--line)}
